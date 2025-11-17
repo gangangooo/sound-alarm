@@ -5,19 +5,126 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>소리 감지 알림이</title>
     <style>
-        body { font-family: sans-serif; text-align: center; padding: 50px; }
-        #label-container { margin-top: 20px; font-size: 24px; font-weight: bold; }
-        .bar-container { width: 300px; margin: 10px auto; background: #eee; border-radius: 5px; }
-        .bar { height: 20px; background: #4CAF50; width: 0%; border-radius: 5px; transition: width 0.1s; }
-        button { padding: 15px 30px; font-size: 18px; cursor: pointer; }
+        body { 
+            font-family: 'Pretendard', sans-serif; 
+            text-align: center; 
+            padding: 40px; 
+            background-color: #ffffff; 
+            color: #333333;
+        }
+        h1 { margin-bottom: 10px; color: #000; }
+        p { color: #666; margin-bottom: 30px; }
+
+        /* 버튼 스타일 */
+        .btn-container { margin-bottom: 30px; }
+        button { 
+            padding: 12px 25px; 
+            font-size: 16px; 
+            cursor: pointer; 
+            border: none; 
+            border-radius: 8px; 
+            font-weight: bold; 
+            margin: 0 10px;
+            transition: 0.2s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .btn-start { background-color: #4CAF50; color: white; }
+        .btn-start:hover { background-color: #45a049; }
+        .btn-start:disabled { background-color: #ccc; cursor: not-allowed; }
+        
+        .btn-stop { background-color: #f44336; color: white; }
+        .btn-stop:hover { background-color: #d32f2f; }
+        .btn-stop:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        /* 레이아웃 */
+        #label-container { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            gap: 15px; 
+        }
+
+        .sound-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .label-name {
+            width: 120px;
+            text-align: right;
+            padding-right: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* 스펙트럼 바 컨테이너 */
+        .spectrum-bar {
+            flex-grow: 1;
+            display: flex;
+            gap: 3px; 
+            background: #f5f5f5; 
+            padding: 5px;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+        }
+
+        /* 개별 칸 (기본 꺼짐 상태) */
+        .segment {
+            flex: 1;
+            height: 25px;
+            background-color: #e0e0e0; 
+            border-radius: 3px;
+            transition: background-color 0.1s, box-shadow 0.1s;
+        }
+
+        /* ---------------------------------------------------------
+           🎨 디자인 핵심: 테마별 그라데이션 설정
+           (왼쪽은 연하게, 오른쪽으로 갈수록 진하게)
+        --------------------------------------------------------- */
+
+        /* 1. 초록 테마 (나머지 소리들) */
+        /* 1~7칸: 연한 민트 */
+        .spectrum-bar.green-theme .segment.on:nth-child(-n+7) { 
+            background-color: #A5D6A7; box-shadow: 0 0 5px #A5D6A7; 
+        }
+        /* 8~14칸: 중간 초록 */
+        .spectrum-bar.green-theme .segment.on:nth-child(n+8):nth-child(-n+14) { 
+            background-color: #66BB6A; box-shadow: 0 0 5px #66BB6A; 
+        }
+        /* 15~20칸: 진한 초록 */
+        .spectrum-bar.green-theme .segment.on:nth-child(n+15) { 
+            background-color: #43A047; box-shadow: 0 0 8px #43A047; 
+        }
+
+        /* 2. 빨강 테마 (가장 큰 소리 = 주인공) */
+        /* 1~7칸: 연한 주황 */
+        .spectrum-bar.red-theme .segment.on:nth-child(-n+7) { 
+            background-color: #FFAB91; box-shadow: 0 0 5px #FFAB91; 
+        }
+        /* 8~14칸: 다홍색 */
+        .spectrum-bar.red-theme .segment.on:nth-child(n+8):nth-child(-n+14) { 
+            background-color: #FF7043; box-shadow: 0 0 5px #FF7043; 
+        }
+        /* 15~20칸: 강렬한 빨강 */
+        .spectrum-bar.red-theme .segment.on:nth-child(n+15) { 
+            background-color: #D32F2F; box-shadow: 0 0 10px #D32F2F; 
+        }
+
     </style>
 </head>
 <body>
 
-    <h1>청각 보조 알림 서비스</h1>
-    <p>버튼을 누르고 소리를 들려주세요.</p>
+    <h1>🔊 소리 감지 알림이</h1>
+    <p>가장 크게 들리는 소리는 붉은색으로 표시됩니다.</p>
     
-    <button type="button" onclick="init()">시작하기</button>
+    <div class="btn-container">
+        <button class="btn-start" onclick="startListening()">▶ 감지 시작</button>
+        <button class="btn-stop" onclick="stopListening()" disabled>■ 작동 중지</button>
+    </div>
     
     <div id="label-container"></div>
 
@@ -25,79 +132,145 @@
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js"></script>
 
     <script type="text/javascript">
-        // [핵심 수정] 현재 주소를 자동으로 가져와서 경로 오류를 방지합니다.
         let currentUrl = window.location.href;
-        if (currentUrl.endsWith("index.html")) {
-            currentUrl = currentUrl.replace("index.html", "");
-        }
-        // 끝에 /가 없으면 붙여줌
-        if (!currentUrl.endsWith("/")) {
-            currentUrl += "/";
-        }
-        
+        if (currentUrl.endsWith("index.html")) currentUrl = currentUrl.replace("index.html", "");
+        if (!currentUrl.endsWith("/")) currentUrl += "/";
         const URL = currentUrl;
+
+        let recognizer;
+        let isListening = false;
+        const TOTAL_SEGMENTS = 20; 
 
         async function createModel() {
             const checkpointURL = URL + "model.json"; 
             const metadataURL = URL + "metadata.json";
 
             const recognizer = speechCommands.create(
-                "BROWSER_FFT", 
-                undefined, 
-                checkpointURL, 
-                metadataURL
-            );
+                "BROWSER_FFT", undefined, checkpointURL, metadataURL);
 
             await recognizer.ensureModelLoaded();
             return recognizer;
         }
 
-        async function init() {
-            const btn = document.querySelector("button");
-            btn.disabled = true;
-            btn.innerText = "모델 로딩 중...";
+        async function startListening() {
+            const startBtn = document.querySelector(".btn-start");
+            const stopBtn = document.querySelector(".btn-stop");
+            
+            if (isListening) return;
+            startBtn.disabled = true;
+            startBtn.innerText = "로딩 중...";
 
             try {
-                const recognizer = await createModel();
-                const classLabels = recognizer.wordLabels(); 
-                
-                const labelContainer = document.getElementById("label-container");
-                labelContainer.innerHTML = ""; 
-                
-                for (let i = 0; i < classLabels.length; i++) {
-                    const div = document.createElement("div");
-                    div.innerHTML = `${classLabels[i]}: <div class="bar-container"><div class="bar" id="bar-${i}"></div></div>`;
-                    labelContainer.appendChild(div);
+                if (!recognizer) {
+                    recognizer = await createModel();
+                    setupUI(recognizer.wordLabels());
                 }
 
-                btn.innerText = "듣고 있어요!";
-
                 recognizer.listen(result => {
-                    const scores = result.scores; 
-                    for (let i = 0; i < classLabels.length; i++) {
-                        const scorePercent = (scores[i] * 100).toFixed(1);
-                        const bar = document.getElementById(`bar-${i}`);
-                        
-                        bar.style.width = scorePercent + "%";
-                        
-                        if (scores[i] > 0.85) {
-                            bar.style.backgroundColor = "red";
-                        } else {
-                            bar.style.backgroundColor = "#4CAF50";
-                        }
-                    }
+                    updateSpectrum(result.scores);
                 }, {
-                    includeSpectrogram: false, 
-                    probabilityThreshold: 0.75, 
+                    includeSpectrogram: false,
+                    probabilityThreshold: 0.05, 
                     invokeCallbackOnNoiseAndUnknown: true,
-                    overlapFactor: 0.50 
+                    overlapFactor: 0.50
                 });
+
+                isListening = true;
+                startBtn.innerText = "▶ 감지 중..."; 
+                stopBtn.disabled = false; 
+
             } catch (e) {
                 console.error(e);
-                alert("오류 발생: " + e.message + "\n\n(model.json 파일이 같은 폴더에 있는지 확인해주세요)");
-                btn.disabled = false;
-                btn.innerText = "다시 시도";
+                alert("오류: " + e.message);
+                startBtn.disabled = false;
+                startBtn.innerText = "▶ 감지 시작";
             }
+        }
+
+        function stopListening() {
+            if (recognizer && isListening) {
+                recognizer.stopListening();
+                isListening = false;
+                
+                document.querySelector(".btn-start").disabled = false;
+                document.querySelector(".btn-start").innerText = "▶ 감지 재시작";
+                document.querySelector(".btn-stop").disabled = true;
+                
+                resetSpectrum();
+            }
+        }
+
+        function setupUI(labels) {
+            const container = document.getElementById("label-container");
+            container.innerHTML = ""; 
+
+            labels.forEach((label, index) => {
+                const row = document.createElement("div");
+                row.className = "sound-row";
+                
+                const name = document.createElement("div");
+                name.className = "label-name";
+                name.innerText = label;
+
+                const bar = document.createElement("div");
+                bar.className = "spectrum-bar green-theme"; // 기본은 초록 테마
+                bar.id = `spectrum-${index}`;
+
+                for(let i=0; i<TOTAL_SEGMENTS; i++) {
+                    const segment = document.createElement("div");
+                    segment.className = "segment";
+                    bar.appendChild(segment);
+                }
+
+                row.appendChild(name);
+                row.appendChild(bar);
+                container.appendChild(row);
+            });
+        }
+
+        function updateSpectrum(scores) {
+            // 1. 가장 높은 점수(확률) 찾기
+            let maxScore = -1;
+            let maxIndex = -1;
+            
+            // 배열을 순회하며 최대값 찾기
+            for(let i=0; i<scores.length; i++) {
+                if(scores[i] > maxScore) {
+                    maxScore = scores[i];
+                    maxIndex = i;
+                }
+            }
+
+            // 2. 각 바 업데이트
+            scores.forEach((score, index) => {
+                const bar = document.getElementById(`spectrum-${index}`);
+                if (!bar) return;
+
+                // (중요) 가장 높은 점수이고, 소리가 어느정도 클 때(10% 이상)만 빨간색 테마 적용
+                if (index === maxIndex && score > 0.1) {
+                    bar.classList.add("red-theme");
+                    bar.classList.remove("green-theme");
+                } else {
+                    bar.classList.add("green-theme");
+                    bar.classList.remove("red-theme");
+                }
+
+                const segments = bar.children;
+                const activeCount = Math.round(score * TOTAL_SEGMENTS);
+
+                for (let i = 0; i < TOTAL_SEGMENTS; i++) {
+                    if (i < activeCount) {
+                        segments[i].classList.add("on");
+                    } else {
+                        segments[i].classList.remove("on");
+                    }
+                }
+            });
+        }
+
+        function resetSpectrum() {
+            const onSegments = document.querySelectorAll(".segment.on");
+            onSegments.forEach(seg => seg.classList.remove("on"));
         }
     </script>
 </body>
